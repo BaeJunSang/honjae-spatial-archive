@@ -2,6 +2,7 @@
 // origin = booth floor centre, +X east (visitor's right), +Z south (entrance), Y up, metres.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 import { BOOTH } from './data.js';
 
 const W = BOOTH.w, D = BOOTH.d, H = BOOTH.h;
@@ -13,8 +14,8 @@ const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness
 const M = {
   wall: mat(0xd6d2cb, { roughness: 0.95 }),
   ceiling: mat(0x0d0d10, { roughness: 1 }),
-  curtain: mat(0x1c1b21, { roughness: 0.92, side: THREE.DoubleSide }),
-  curtainBand: mat(0x2a2930, { roughness: 0.9 }),
+  curtain: mat(0x2b2a31, { roughness: 0.92, side: THREE.DoubleSide }),
+  curtainBand: mat(0x3a3942, { roughness: 0.9 }),
   rail: mat(0x1a1a1d, { metalness: 0.6, roughness: 0.4 }),
   cloth: mat(0x101013, { roughness: 0.95 }),
   black: mat(0x16161a, { roughness: 0.5 }),
@@ -78,7 +79,7 @@ function woodTexture() {
     let y = -rnd() * 400;
     while (y < c.height) {
       const len = 260 + rnd() * 380, k = 0.75 + rnd() * 0.4;
-      g.fillStyle = `rgb(${62 * k | 0},${27 * k | 0},${17 * k | 0})`;
+      g.fillStyle = `rgb(${74 * k | 0},${31 * k | 0},${19 * k | 0})`;
       g.fillRect(i * sw, y, sw, len);
       for (let s = 0; s < 6; s++) {  // grain
         g.fillStyle = `rgba(20,6,2,${0.05 + rnd() * 0.08})`;
@@ -229,10 +230,16 @@ export function buildBooth(manager) {
   // floor: booth + aisle strip in front, then dark ground
   const wood = woodTexture();
   wood.repeat.set(W / 2, (D + 2.4) / 2);
+  // glossy gallery floor: a planar mirror under a partly transparent wood layer
+  const mirror = new Reflector(new THREE.PlaneGeometry(W, D + 2.4), { textureWidth: 768, textureHeight: 768, color: 0x5a5a5a, clipBias: 0.003 });
+  mirror.rotation.x = -Math.PI / 2;
+  mirror.position.set(0, 0.0005, 1.2);
+  mirror.userData.noEdge = true;
+  group.add(mirror);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D + 2.4),
-    new THREE.MeshPhysicalMaterial({ map: wood, roughness: 0.34, clearcoat: 0.85, clearcoatRoughness: 0.12 }));
+    new THREE.MeshPhysicalMaterial({ map: wood, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.2, transparent: true, opacity: 0.84 }));
   floor.rotation.x = -Math.PI / 2;
-  floor.position.z = 1.2;
+  floor.position.set(0, 0.002, 1.2);
   group.add(floor);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), mat(0x07060b, { roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
@@ -273,18 +280,22 @@ export function buildBooth(manager) {
   group.add(ceil);
   cutaways.push({ obj: ceil, point: new THREE.Vector3(0, H, 0), normal: new THREE.Vector3(0, 1, 0) });
 
-  // 1–2. PC seats: two desks along the left curtain (players face east), one across the back (players face south)
-  screens.push(...desk(group, 1.8, -2.25, 1.3, Math.PI / 2,
-    [{ path: 'assets/tex/desk_origin.jpg', from: -0.9, to: 0.9 }],
-    [{ x: -0.45, loop: 'astra', full: 'astra', title: '아스트라 1인칭 플레이' }, { x: 0.45, loop: 'nexus', full: 'nexus', title: '넥서스 1인칭 플레이' }]));
-  screens.push(...desk(group, 1.8, -2.25, -0.5, Math.PI / 2,
-    [{ path: 'assets/tex/desk_center_l.jpg', from: -0.9, to: 0.3 },
-     { path: 'assets/tex/desk_center_r.jpg', from: 0.3, to: 0.9, u0: 0, u1: 0.5 },
-     { path: 'assets/tex/desk_center_r.jpg', from: 0, to: 0.6, u0: 0.5, u1: 1, face: 'end' }],
-    [{ x: -0.45, loop: 'sueur', full: 'sueur', title: '수에르 1인칭 플레이' }, { x: 0.45, loop: 'astra', full: 'astra', title: '아스트라 1인칭 플레이' }]));
-  screens.push(...desk(group, 1.8, -2.15, -2.05, 0,
-    [{ path: 'assets/tex/desk_severance.jpg', from: -0.9, to: 0.9 }],
-    [{ x: -0.45, loop: 'nexus', full: 'nexus', title: '넥서스 1인칭 플레이' }, { x: 0.45, loop: 'sueur', full: 'sueur', title: '수에르 1인칭 플레이' }]));
+  // 1–2. PC seats: three 1800 desks in one row along the left curtain, players face east (photos DSC_6194, DSC_6111, 11.27)
+  const rowX = -2.25;
+  const seat = (x, key, name) => ({ x, loop: key, full: key, title: `${name} 1인칭 플레이` });
+  [[1.95, [seat(-0.45, 'astra', '아스트라'), seat(0.45, 'nexus', '넥서스')]],
+   [0, [seat(-0.45, 'sueur', '수에르'), seat(0.45, 'astra', '아스트라')]],
+   [-1.95, [seat(-0.45, 'nexus', '넥서스'), seat(0.45, 'sueur', '수에르')]]]
+    .forEach(([z, seats]) => screens.push(...desk(group, 1.8, rowX, z, Math.PI / 2, [], seats)));
+  // desk-front banners hang as one continuous run: ORIGIN 1800 · centre L 1200 · centre R 1200 · SEVERANCE 1800
+  let zRun = 2.98;
+  for (const [path, w] of [['desk_origin', 1.8], ['desk_center_l', 1.2], ['desk_center_r', 1.2], ['desk_severance', 1.8]]) {
+    const b = plane(w, 0.55, texMat(`assets/tex/${path}.jpg`, { roughness: 0.7 }));
+    b.rotation.y = Math.PI / 2;
+    b.position.set(rowX + 0.308, 0.45, zRun - w / 2);
+    group.add(b);
+    zRun -= w;
+  }
 
   // 3. hanging banners
   hangingBanner(group, 'assets/tex/banner_l.jpg', -0.62);
@@ -306,7 +317,7 @@ export function buildBooth(manager) {
   s44.position.set(0, 1.42, 0.006);
   s44.userData = { loop: 'obs', full: 'obs', title: '넥서스 3인칭 플레이 (옵저버 화면 대신)' };
   tv44.add(s44); screens.push(s44);
-  tv44.position.set(1.95, 0, -2.35); tv44.rotation.y = -0.22;
+  tv44.position.set(2.25, 0, -2.45); tv44.rotation.y = -0.3;
   group.add(tv44);
 
   // 5. 32" video TV on a white pole stand, entrance left
@@ -318,7 +329,7 @@ export function buildBooth(manager) {
   s32.position.set(0, 1.35, 0.016);
   s32.userData = { loop: 'trailer', full: 'trailer', title: '캐릭터 트레일러' };
   tv32.add(s32); screens.push(s32);
-  tv32.position.set(-2.85, 0, 2.75); tv32.rotation.y = 1.0;
+  tv32.position.set(-2.95, 0, 3.15); tv32.rotation.y = 0.95;
   group.add(tv32);
 
   // 6. X banners, entrance right

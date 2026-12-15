@@ -112,7 +112,7 @@ const booth = buildBooth(manager);
 scene.add(booth.group);
 
 // lights: gallery is dark, light comes from track spots on the back wall, banners, seats and goods corner
-const hemi = new THREE.HemisphereLight(0x9c96cc, 0x24140c, 0.35);
+const hemi = new THREE.HemisphereLight(0x9c96cc, 0x24140c, 0.2);
 scene.add(hemi);
 const spot = (from, to, intensity, color = 0xfff1dc, angle = 0.5) => {
   const s = new THREE.SpotLight(color, intensity, 0, angle, 0.85, 2);
@@ -164,8 +164,10 @@ const VIEWS = {
 let anim = null;
 function flyTo({ pos, target, fov = 45 }, ms = 900) {
   if (drawing) setDrawing(null);
-  anim = { t0: performance.now(), ms, p0: persp.position.clone(), q0: controls.target.clone(), f0: persp.fov,
-    p1: new THREE.Vector3(...pos), q1: new THREE.Vector3(...target), f1: fov };
+  // portrait screens: step back so the same framing still fits the narrow width
+  const q1 = new THREE.Vector3(...target), k = persp.aspect < 1 ? Math.min(1.8, 1.1 / persp.aspect) : 1;
+  const p1 = new THREE.Vector3(...pos).sub(q1).multiplyScalar(k).add(q1);
+  anim = { t0: performance.now(), ms, p0: persp.position.clone(), q0: controls.target.clone(), f0: persp.fov, p1, q1, f1: fov };
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) anim.ms = 1;
 }
 function stepAnim(now) {
@@ -315,7 +317,7 @@ $('#bar').addEventListener('click', e => {
   if (b.dataset.v) setView(b.dataset.v);
   else if (b.dataset.d) setDrawing(drawing === b.dataset.d ? null : b.dataset.d);
   else if (b.id === 'tl') { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); view.classList.toggle('hide-lbl', !on); labelGroup.children.forEach(o => { if (o.isLineSegments) o.visible = on; }); }
-  else if (b.id === 'lt') { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); hemi.intensity = on ? 1.6 : 0.35; scene.environmentIntensity = on ? 0.6 : 0.18; renderer.toneMappingExposure = on ? 1.35 : 1; }
+  else if (b.id === 'lt') { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); hemi.intensity = on ? 1.6 : 0.2; scene.environmentIntensity = on ? 0.6 : 0.18; renderer.toneMappingExposure = on ? 1.35 : 1; }
   else if (b.id === 'cap') capture();
 });
 function capture() {
@@ -368,6 +370,7 @@ new IntersectionObserver(([en]) => { visible = en.isIntersecting; playAll(visibl
 
 persp.position.set(...VIEWS.persp.pos);
 controls.target.set(...VIEWS.persp.target);
+flyTo(VIEWS.persp, 1);
 renderer.setAnimationLoop(now => {
   if (!visible) return;
   stepAnim(now);
@@ -376,4 +379,4 @@ renderer.setAnimationLoop(now => {
   renderer.render(scene, cam);
   labels.render(scene, cam);
 });
-window.__booth = { scene, setView, setZone, setDrawing };   // for automated screenshots
+window.__booth = { scene, setView, setZone, setDrawing, flyTo };   // for automated screenshots
