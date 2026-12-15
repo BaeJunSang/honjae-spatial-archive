@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HONJAE_Spatial_Archive</title>
+<meta name="description" content="2026 뉴미디어콘텐츠과 졸업전시 .ZIP, TEAM OFFLIMITS 혼재 부스를 실측 치수로 재현한 3D 공간 아카이브.">
+<link rel="icon" href="assets/tex/logo_honjae.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400&family=Noto+Serif+KR:wght@400;600&display=swap">
+<style>
+/* 도록 틀(참고: kcprcn-spatial-archive)에 혼재 색: 짙은 남보라 바탕, 흰 선 */
+:root{color-scheme:dark;--bg:#0c0a17;--ink:#ece9f6;--mute:#9e9ab3;--line:#d9d5ea;--acc:#b9a8ff;--est:#8fd3e8;--vh:max(400px,calc(100dvh - 300px))}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Newsreader","Noto Serif KR",serif;overflow-x:clip}
+a{color:inherit}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+
+/* header: three title rows joined by rules */
+.hd{padding:20px 28px 6px}
+.hd .row{display:flex;align-items:center;gap:16px}
+.hd .row i{flex:1;height:1px;background:var(--line)}
+.hd h1,.hd p,.hd h2{margin:0;font-weight:300;white-space:nowrap;letter-spacing:-.01em;line-height:1.15}
+.hd h1{font-size:clamp(24px,3.1vw,46px)}
+.hd p{font-size:clamp(20px,2.5vw,38px)}
+.hd h2{font-size:clamp(22px,2.8vw,42px)}
+.hd .mid{margin:6px 0}
+.hd .logo{height:clamp(26px,3vw,46px);width:auto;opacity:.92}
+
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,340px);gap:14px;padding:12px 28px 28px;align-items:start}
+.view{position:relative;height:var(--vh);border:1px solid var(--line);overflow:hidden;background:#06050c;touch-action:none}
+.view canvas{display:block;width:100%;height:100%}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:13px;pointer-events:none;z-index:2}
+.zone{position:absolute;left:12px;top:12px;z-index:3;background:var(--bg);border:1px solid var(--line);padding:6px 12px;font-size:14px;pointer-events:none}
+.back{position:absolute;right:12px;top:12px;z-index:3;min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+.back:hover{background:#1b1830}
+[hidden]{display:none!important}
+
+/* 3D labels */
+.lbl{font:600 11px/1 "Noto Serif KR",serif;color:#0c0a17;background:var(--ink);border-radius:99px;min-width:22px;height:22px;padding:0 6px;display:grid;place-items:center;cursor:pointer;position:relative;border:0;box-shadow:0 0 0 1px #0c0a17;transition:transform .15s}
+.lbl::after{content:'';position:absolute;inset:-11px}
+.lbl:hover,.lbl[aria-current=true]{transform:scale(1.18);background:var(--acc)}
+.dim{font:600 11px/1 "Noto Serif KR",serif;color:var(--ink);background:#0c0a17e6;border:1px solid var(--line);padding:3px 6px;white-space:nowrap;pointer-events:none}
+.hide-lbl .lbl,.hide-lbl .dim{display:none}
+.drawing{background:#090b12}
+.drawing .dim{color:#7fd8ea;border-color:#7fd8ea55}
+.tblock{position:absolute;right:10px;bottom:10px;z-index:3;background:#090b12;border:1.5px solid #e8ebf0;color:#e8ebf0;padding:8px 10px;display:grid;gap:2px;min-width:200px;font-size:11px}
+.tblock b{font-size:13px}.tblock .v{font-size:16px;font-weight:600;border-top:1px solid #e8ebf0;padding-top:3px}.tblock .s{color:#9aa1ad}
+
+.hint{margin:8px 0 0;font-size:clamp(12px,.9vw,15px);color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.bar button{font:400 clamp(15px,1.1vw,20px)/1.1 "Newsreader",serif;min-height:52px;padding:6px 14px;border:1px solid var(--line);background:var(--bg);cursor:pointer;display:grid;justify-items:center;gap:3px}
+.bar button small{font:400 11px "Noto Serif KR",serif;color:var(--mute)}
+.bar button:hover{background:#1b1830}
+.bar button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.bar button[aria-pressed=true] small{color:#3d3a50}
+
+/* zone cards */
+.list{height:calc(var(--vh) + 130px);overflow:auto;border-top:1px solid var(--line);scrollbar-width:thin}
+.list ol{list-style:none;margin:0;padding:0}
+.card{border:1px solid var(--line);border-top:0;padding:12px 14px;scroll-margin-top:8px}
+.card[aria-current=true]{background:#17142a;box-shadow:inset 3px 0 0 var(--acc)}
+.card h3{margin:0 0 6px;font:600 15px/1.35 "Noto Serif KR",serif}
+.card h3 button{all:unset;cursor:pointer;display:flex;gap:8px;align-items:baseline}
+.card h3 button:hover{color:var(--acc)}
+.card h3 .n{flex:none}
+.card p{margin:0 0 6px;font:400 13px/1.6 "Noto Serif KR",serif;color:#d4d0e3}
+.card .scr{color:var(--acc)}
+.card .est{font-size:12px;color:var(--est)}
+.card .buy{font-size:12px;color:var(--mute)}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.thumbs button{padding:0;border:1px solid #ffffff33;background:none;cursor:zoom-in;width:86px;height:58px}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* operations */
+.ops{padding:8px 28px 40px}
+.ops>.row{display:flex;align-items:center;gap:16px}
+.ops>.row i{flex:1;height:1px;background:var(--line)}
+.ops h2{margin:0;font-weight:300;font-size:clamp(22px,2.4vw,36px);white-space:nowrap}
+.ops .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:14px}
+.ops section{border:1px solid var(--line);padding:14px 16px}
+.ops h3{margin:0 0 10px;font:600 15px "Noto Serif KR",serif}
+.ops h3 small{font:400 13px "Newsreader",serif;color:var(--mute);margin-left:6px}
+.ops p,.ops td,.ops th{font:400 13px/1.6 "Noto Serif KR",serif;color:#d4d0e3}
+.ops p{margin:0 0 8px}
+.ops table{width:100%;border-collapse:collapse}
+.ops th,.ops td{text-align:left;vertical-align:top;padding:5px 8px 5px 0;border-top:1px solid #ffffff22}
+.ops th{color:var(--ink);font-weight:600;white-space:nowrap}
+.ops kbd{font:600 12px "Noto Serif KR",serif;border:1px solid #ffffff55;padding:1px 5px;white-space:nowrap}
+.pw{display:grid;gap:8px;align-content:start}
+.ops .wide{grid-column:span 2}
+@media(max-width:700px){.ops .wide{grid-column:auto}}
+.pw .b{height:10px;border:1px solid var(--line)}
+.pw .b span{display:block;height:100%;background:var(--acc)}
+.net svg{width:100%;height:auto;display:block}
+.net text{font:13px "Noto Serif KR",serif;fill:var(--ink)}
+.ft{padding:18px 28px 32px;border-top:1px solid var(--line);margin:0 28px;display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;color:var(--mute);font-size:13px}
+.ft img{height:20px;width:auto;opacity:.8}
+
+dialog{border:1px solid var(--line);background:#0c0a17;color:var(--ink);padding:0;max-width:min(1100px,94vw);width:min(1100px,94vw)}
+dialog::backdrop{background:#000000cc}
+dialog video,dialog img{display:block;width:100%;max-height:78vh;object-fit:contain;background:#000}
+dialog .cap{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 12px;font:400 13px "Noto Serif KR",serif}
+dialog .cap button{min-height:44px;padding:0 16px;border:1px solid var(--line);background:none;cursor:pointer}
+
+@media(max-width:900px){
+  .wrap{grid-template-columns:1fr;padding:10px 14px 20px}
+  .list{height:auto;max-height:none;overflow:visible}
+  .hd{padding:16px 14px 4px}.ops{padding:8px 14px 30px}.ft{margin:0 14px;padding:16px 0 28px}
+  :root{--vh:max(360px,62dvh)}
+  .bar button{min-height:46px;padding:4px 10px;font-size:15px}
+  .hd h1,.hd p,.hd h2{white-space:normal}
+}
+</style>
+</head>
+<body>
+<header class="hd">
+  <div class="row"><h1>NewCon 5th Graduation Exhibition</h1><i></i></div>
+  <div class="row mid"><i></i><p>team.OFFLIMITS</p></div>
+  <div class="row"><h2>Spatial Archive</h2><i></i><img class="logo" src="assets/tex/logo_honjae.png" alt="혼재 HONJAE"></div>
+</header>
+
+<main class="wrap">
+  <div>
+    <div class="view" id="view">
+      <div id="load">3D 모형 불러오는 중…</div>
+      <div class="zone" id="zone" hidden></div>
+      <button class="back" id="back" type="button" hidden>전체 보기</button>
+      <div class="tblock" id="tblock" hidden></div>
+    </div>
+    <p class="hint">번호를 누르면 그 존으로 가까이 이동하고, 화면을 누르면 전시 때 틀었던 영상을 볼 수 있어요. 드래그로 돌리고, 휠로 확대합니다.</p>
+    <div class="bar" id="bar">
+      <button data-v="persp" aria-pressed="true">Perspective<small>(투시)</small></button>
+      <button data-v="top" aria-pressed="false">Top<small>(위에서)</small></button>
+      <button data-v="front" aria-pressed="false">Front<small>(정면에서)</small></button>
+      <button data-v="eye" aria-pressed="false">Eye Level<small>(입구 눈높이)</small></button>
+      <button data-d="plan" aria-pressed="false">Floor Plan<small>(평면도)</small></button>
+      <button data-d="elev" aria-pressed="false">Front Elevation<small>(정면도)</small></button>
+      <button data-d="side" aria-pressed="false">Side Section<small>(측면 단면도)</small></button>
+      <button id="tl" aria-pressed="true">Numbers &amp; Dimensions<small>(번호·치수)</small></button>
+      <button id="lt" aria-pressed="false">Lighting<small>(밝게 보기)</small></button>
+      <button id="cap" type="button">Capture<small>(화면 캡처)</small></button>
+    </div>
+  </div>
+  <aside class="list" aria-label="배치 목록"><ol id="items"></ol></aside>
+</main>
+
+<div class="ops" id="ops">
+  <div class="row"><h2>Operation</h2><i></i></div>
+  <div class="grid" id="opsGrid"></div>
+</div>
+
+<footer class="ft">
+  <img src="assets/tex/logo_offlimits.png" alt="OFFLIMITS">
+  <span>2026 뉴미디어콘텐츠과 졸업전시 「.ZIP」</span>
+  <span>경기아트센터 갤러리 · 2026.11.26 – 11.29</span>
+  <span id="team"></span>
+</footer>
+
+<dialog id="modal" aria-label="미디어 보기">
+  <div id="modalBody"></div>
+  <div class="cap"><span id="modalCap"></span><button type="button" id="modalClose">닫기</button></div>
+</dialog>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
